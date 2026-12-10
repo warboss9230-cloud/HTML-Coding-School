@@ -42,4 +42,3 @@ textarea{width:100%;height:220px;background:#0b0818;color:#e8e6f5;border:1px sol
 ul.list{padding-left:18px}
 /* ===== Desktop: permanent sidebar ===== */
 @media(min-width:900px){nav{transform:none}main{padding-left:240px;padding-right:24px;max-width:none}#menuBtn{display:none}}
-           
