@@ -5,7 +5,7 @@
 
 /* ---------- Persistent state (localStorage) ---------- */
 const KEY = 'hcs-v1';
-let S = { done: [], bm: [], scores: {}, recent: [], lang: 'en', theme: 'dark' };
+let S = { done: [], bm: [], scores: {}, recent: [], theme: 'dark' };
 try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 const log = m => { S.recent.unshift({ m, t: Date.now() }); S.recent = S.recent.slice(0, 8); save(); };
@@ -13,56 +13,55 @@ const log = m => { S.recent.unshift({ m, t: Date.now() }); S.recent = S.recent.s
 /* ---------- UI text (English / Hindi) ---------- */
 const T = {
   en: { home:'Home', courses:'Courses', play:'Playground', proj:'Projects', quiz:'Quiz', saved:'Bookmarks', welcome:'Welcome back, Coder', total:'Total lessons', done:'Completed', prog:'Progress', quizzes:'Quizzes taken', cont:'Continue Learning', recent:'Recent activities', none:'No activity yet — start a lesson!', exp:'Explanation', syn:'Syntax', ex:'Example', out:'Output', task:'Practice exercise', try:'Try in editor', prev:'Previous', next:'Next', mark:'Mark as Completed', marked:'Completed ✓', run:'Run Code', reset:'Reset', clear:'Clear Output', live:'Live Preview', retry:'Retry Quiz', score:'Score', best:'Best', start:'Start Quiz', nxt:'Next question', open:'Open in editor', path:'Learning path', tag:'Beginner to Advanced — HTML, CSS and JavaScript' },
-  hi: { home:'होम', courses:'कोर्स', play:'कोड एडिटर', proj:'प्रोजेक्ट', quiz:'क्विज़', saved:'बुकमार्क', welcome:'वापसी पर स्वागत है', total:'कुल पाठ', done:'पूरे हुए', prog:'प्रगति', quizzes:'क्विज़ दिए', cont:'पढ़ाई जारी रखें', recent:'हाल की गतिविधि', none:'अभी कोई गतिविधि नहीं', exp:'व्याख्या', syn:'सिंटैक्स', ex:'उदाहरण', out:'आउटपुट', task:'अभ्यास', try:'एडिटर में आज़माएँ', prev:'पिछला', next:'अगला', mark:'पूरा हुआ चिह्नित करें', marked:'पूरा ✓', run:'कोड चलाएँ', reset:'रीसेट', clear:'आउटपुट साफ़ करें', live:'लाइव प्रीव्यू', retry:'क्विज़ फिर दें', score:'स्कोर', best:'सर्वश्रेष्ठ', start:'क्विज़ शुरू करें', nxt:'अगला प्रश्न', open:'एडिटर में खोलें', path:'लर्निंग पाथ', tag:'शुरुआत से एडवांस तक — HTML, CSS और JavaScript' }
 };
-const t = k => (T[S.lang] || T.en)[k] || T.en[k];
+const t = k => T.en[k];
 
 /* ---------- Lesson data ----------
-   Row format: title|English|Hindi|syntax|example code (~ = newline)|practice task */
+   Row format: title|explanation|syntax|example code (~ = newline)|practice task */
 const RAW = {
-html: `Introduction to HTML|HTML is the markup language used to build web pages.|HTML वेब पेज बनाने की मार्कअप भाषा है।|<tag>content</tag>|<h1>Hello World</h1>~<p>My first web page</p>|Show your name in an h1.
-HTML Basic Structure|Every page has doctype, html, head and body.|हर पेज में doctype, html, head और body होते हैं।|<html><head></head><body></body></html>|<!DOCTYPE html>~<html>~<head><title>My Page</title></head>~<body><p>Visible content</p></body>~</html>|Add a title and a paragraph.
-Headings and Paragraphs|h1 to h6 make headings; p makes paragraphs.|h1 से h6 हेडिंग और p पैराग्राफ बनाते हैं।|<h1>…</h1> <p>…</p>|<h1>Big</h1>~<h3>Medium</h3>~<h6>Small</h6>~<p>A paragraph.</p>|Write one h2 and two paragraphs.
-Text Formatting|Use b, i, u and mark to style text.|b, i, u और mark से टेक्स्ट को फॉर्मेट करें।|<b>bold</b> <i>italic</i>|<b>Bold</b> <i>Italic</i> <u>Underline</u> <mark>Highlight</mark>|Highlight one word.
-Links|The a tag links pages using href.|a टैग href से पेजों को जोड़ता है।|<a href="URL">text</a>|<a href="https://developer.mozilla.org" target="_blank">Visit MDN</a>|Create a link to any website.
-Images|The img tag shows pictures; always add alt text.|img टैग तस्वीर दिखाता है; alt टेक्स्ट ज़रूर लिखें।|<img src="file" alt="text">|<img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80'%3E%3Ccircle cx='40' cy='40' r='36' fill='%238b5cf6'/%3E%3C/svg%3E" alt="Purple circle">|Set the width to 120.
-Lists|ul is bulleted, ol is numbered.|ul बुलेट लिस्ट और ol नंबर वाली लिस्ट है।|<ul><li>item</li></ul>|<ul><li>HTML</li><li>CSS</li></ul>~<ol><li>Learn</li><li>Build</li></ol>|List three hobbies.
-Tables|Tables use tr rows with th and td cells.|टेबल में tr पंक्ति और th/td सेल होते हैं।|<table><tr><td>…</td></tr></table>|<table border="1">~<tr><th>Name</th><th>Marks</th></tr>~<tr><td>Asha</td><td>90</td></tr>~</table>|Add one more student row.
-Forms and Input|Forms collect user data with input tags.|फॉर्म input टैग से यूज़र का डेटा लेते हैं।|<form><input type="text"></form>|<form>~<label>Name <input type="text" placeholder="Your name"></label>~<input type="email" placeholder="Email">~<button>Send</button>~</form>|Add a password field.
-Audio and Video|audio and video embed media with controls.|audio और video मीडिया को controls के साथ दिखाते हैं।|<audio controls src="file.mp3"></audio>|<audio controls></audio>~<video controls width="200"></video>|Add a src to the video.
-Semantic HTML|Semantic tags describe the meaning of content.|सिमैंटिक टैग कंटेंट का अर्थ बताते हैं।|<header> <main> <footer>|<header><h1>My Site</h1></header>~<main><section><p>Content</p></section></main>~<footer>© 2026</footer>|Add a nav inside header.
-Advanced HTML|details, progress and meter add rich widgets.|details, progress और meter उन्नत विजेट देते हैं।|<details><summary>…</summary></details>|<details><summary>Click me</summary>Hidden text</details>~<progress value="60" max="100"></progress>|Add a meter tag.
-HTML Mini Projects|Combine headings, lists and links into a page.|हेडिंग, लिस्ट और लिंक मिलाकर पेज बनाएँ।|header + main + footer|<h1>My Profile</h1>~<ul><li>Student</li><li>Learner</li></ul>~<a href="#">Contact</a>|Build a profile page, then try the Projects tab.`,
-css: `Introduction to CSS|CSS controls how HTML looks.|CSS बताता है कि HTML कैसा दिखेगा।|selector{property:value}|h1{color:#8b5cf6;text-align:center}|Change the h1 color.
-CSS Selectors|Select by tag, .class or #id.|टैग, .class या #id से एलिमेंट चुनें।|p{} .box{} #id{}|p{color:teal}~.box{background:#fde68a}~button{font-weight:bold}|Style only the button.
-Colors and Backgrounds|Use names, hex, rgb and gradients.|नाम, hex, rgb और ग्रेडिएंट इस्तेमाल करें।|background:linear-gradient(…)|.box{background:linear-gradient(90deg,#8b5cf6,#06b6d4);color:#fff}|Make a red gradient.
-Fonts and Text|Control font, size, weight and alignment.|फॉन्ट, साइज़, वज़न और अलाइनमेंट बदलें।|font-family, font-size|h1{font-family:Georgia,serif;letter-spacing:2px}~p{font-size:20px;text-align:center}|Make paragraphs italic.
-Box Model|Content, padding, border and margin form a box.|कंटेंट, पैडिंग, बॉर्डर और मार्जिन मिलकर बॉक्स बनाते हैं।|width, padding, border, margin|.box{width:200px;padding:16px;border:3px solid #8b5cf6;margin:10px}|Set the width to 300px.
-Margin and Padding|Margin is outside space; padding is inside.|मार्जिन बाहर की और पैडिंग अंदर की जगह है।|margin:10px 20px|.box{margin:20px auto;padding:20px 40px;background:#e0e7ff;width:60%}|Change the margin to 0.
-Borders and Shadows|border-radius and box-shadow add depth.|border-radius और box-shadow गहराई देते हैं।|box-shadow:x y blur color|.box{border-radius:16px;box-shadow:0 8px 20px rgba(0,0,0,.3)}|Make the box a pill shape.
-Flexbox|display:flex arranges children in a row.|display:flex बच्चों को एक पंक्ति में सजाता है।|display:flex;gap:10px|.row{display:flex;gap:10px;justify-content:space-between}~.box{background:#a5f3fc}|Use align-items:center.
-CSS Grid|display:grid builds rows and columns.|display:grid पंक्ति और कॉलम बनाता है।|grid-template-columns|.row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}~.box{background:#fbcfe8}|Make it 2 columns.
-Responsive Design|Media queries adapt layout to screen width.|मीडिया क्वेरी स्क्रीन के अनुसार लेआउट बदलती हैं।|@media(max-width:600px){}|.row{display:flex;gap:8px}~@media(max-width:400px){.row{flex-direction:column}}|Change the breakpoint.
-Animations|@keyframes with animation create motion.|@keyframes और animation से गति बनती है।|animation:name 1s infinite|@keyframes pulse{50%{transform:scale(1.2)}}~.box{animation:pulse 1.5s infinite}|Change the duration.
-Advanced CSS Projects|Use variables and transitions to build components.|वेरिएबल और ट्रांज़िशन से कॉम्पोनेंट बनाएँ।|:root{--c:#8b5cf6}|:root{--c:#8b5cf6}~button{background:var(--c);color:#fff;border:0;padding:10px 20px;border-radius:8px;transition:.3s}~button:hover{transform:scale(1.1)}|Build a hover card.`,
-js: `Introduction to JavaScript|JavaScript makes web pages interactive.|JavaScript वेब पेज को इंटरैक्टिव बनाता है।|out(value)  // shows output here|out('Hello, JavaScript!');|Print your name.
-Variables|let and const store values.|let और const वैल्यू स्टोर करते हैं।|let name = value;|let city='Delhi';~const year=2026;~out(city+' '+year);|Store your age.
-Data Types|String, Number, Boolean, null, undefined.|String, Number, Boolean, null, undefined डेटा टाइप हैं।|typeof value|out(typeof 'hi');~out(typeof 42);~out(typeof true);|Check typeof null.
-Operators|Arithmetic, comparison and logical operators.|गणितीय, तुलना और लॉजिकल ऑपरेटर।|+ - * / === &&|out(10+5*2);~out(5===5);~out(3>2 && 2>1);|Try the % operator.
-Conditions|if/else runs code based on a condition.|if/else शर्त के अनुसार कोड चलाता है।|if(cond){…}else{…}|const m=72;~if(m>=40){out('Pass')}else{out('Fail')}|Add a message for 90+.
-Loops|for repeats code several times.|for कोड को कई बार दोहराता है।|for(let i=0;i<n;i++){}|for(let i=1;i<=5;i++){out('Number '+i)}|Print the table of 2.
-Functions|Functions are reusable blocks of code.|फंक्शन दोबारा इस्तेमाल होने वाला कोड ब्लॉक है।|function name(a){return a}|function add(a,b){return a+b}~out(add(2,3));|Write a multiply function.
-Arrays|Arrays hold lists of values.|ऐरे वैल्यू की लिस्ट रखते हैं।|const a=[1,2,3]|const f=['apple','mango'];~f.push('kiwi');~f.forEach(x=>out(x));|Remove an item with pop().
-Objects|Objects store key-value pairs.|ऑब्जेक्ट key-value जोड़े रखते हैं।|const o={key:value}|const s={name:'Asha',age:15};~out(s.name+' is '+s.age);|Add a city key.
-DOM Manipulation|The DOM lets JavaScript change the page.|DOM से JavaScript पेज बदल सकता है।|document.querySelector(…)|const h=document.createElement('h2');~h.textContent='Created by JS';~document.body.append(h);|Change its color.
-Events|Events react to clicks and typing.|इवेंट क्लिक और टाइपिंग पर प्रतिक्रिया देते हैं।|el.addEventListener(…)|const b=document.createElement('button');~b.textContent='Click me';~b.addEventListener('click',()=>out('Clicked!'));~document.body.append(b);|Count the clicks.
-Mini Projects|Combine DOM, events and functions.|DOM, इवेंट और फंक्शन मिलाकर प्रोजेक्ट बनाएँ।|function + event + DOM|let n=0;~const b=document.createElement('button');~b.textContent='Count: 0';~b.onclick=()=>{b.textContent='Count: '+(++n)};~document.body.append(b);|Add a reset button.`
+html: `Introduction to HTML|HTML is the markup language used to build web pages.|<tag>content</tag>|<h1>Hello World</h1>~<p>My first web page</p>|Show your name in an h1.
+HTML Basic Structure|Every page has doctype, html, head and body.|<html><head></head><body></body></html>|<!DOCTYPE html>~<html>~<head><title>My Page</title></head>~<body><p>Visible content</p></body>~</html>|Add a title and a paragraph.
+Headings and Paragraphs|h1 to h6 make headings; p makes paragraphs.|<h1>…</h1> <p>…</p>|<h1>Big</h1>~<h3>Medium</h3>~<h6>Small</h6>~<p>A paragraph.</p>|Write one h2 and two paragraphs.
+Text Formatting|Use b, i, u and mark to style text.|<b>bold</b> <i>italic</i>|<b>Bold</b> <i>Italic</i> <u>Underline</u> <mark>Highlight</mark>|Highlight one word.
+Links|The a tag links pages using href.|<a href="URL">text</a>|<a href="https://developer.mozilla.org" target="_blank">Visit MDN</a>|Create a link to any website.
+Images|The img tag shows pictures; always add alt text.|<img src="file" alt="text">|<img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80'%3E%3Ccircle cx='40' cy='40' r='36' fill='%238b5cf6'/%3E%3C/svg%3E" alt="Purple circle">|Set the width to 120.
+Lists|ul is bulleted, ol is numbered.|<ul><li>item</li></ul>|<ul><li>HTML</li><li>CSS</li></ul>~<ol><li>Learn</li><li>Build</li></ol>|List three hobbies.
+Tables|Tables use tr rows with th and td cells.|<table><tr><td>…</td></tr></table>|<table border="1">~<tr><th>Name</th><th>Marks</th></tr>~<tr><td>Asha</td><td>90</td></tr>~</table>|Add one more student row.
+Forms and Input|Forms collect user data with input tags.|<form><input type="text"></form>|<form>~<label>Name <input type="text" placeholder="Your name"></label>~<input type="email" placeholder="Email">~<button>Send</button>~</form>|Add a password field.
+Audio and Video|audio and video embed media with controls.|<audio controls src="file.mp3"></audio>|<audio controls></audio>~<video controls width="200"></video>|Add a src to the video.
+Semantic HTML|Semantic tags describe the meaning of content.|<header> <main> <footer>|<header><h1>My Site</h1></header>~<main><section><p>Content</p></section></main>~<footer>© 2026</footer>|Add a nav inside header.
+Advanced HTML|details, progress and meter add rich widgets.|<details><summary>…</summary></details>|<details><summary>Click me</summary>Hidden text</details>~<progress value="60" max="100"></progress>|Add a meter tag.
+HTML Mini Projects|Combine headings, lists and links into a page.|header + main + footer|<h1>My Profile</h1>~<ul><li>Student</li><li>Learner</li></ul>~<a href="#">Contact</a>|Build a profile page, then try the Projects tab.`,
+css: `Introduction to CSS|CSS controls how HTML looks.|selector{property:value}|h1{color:#8b5cf6;text-align:center}|Change the h1 color.
+CSS Selectors|Select by tag, .class or #id.|p{} .box{} #id{}|p{color:teal}~.box{background:#fde68a}~button{font-weight:bold}|Style only the button.
+Colors and Backgrounds|Use names, hex, rgb and gradients.|background:linear-gradient(…)|.box{background:linear-gradient(90deg,#8b5cf6,#06b6d4);color:#fff}|Make a red gradient.
+Fonts and Text|Control font, size, weight and alignment.|font-family, font-size|h1{font-family:Georgia,serif;letter-spacing:2px}~p{font-size:20px;text-align:center}|Make paragraphs italic.
+Box Model|Content, padding, border and margin form a box.|width, padding, border, margin|.box{width:200px;padding:16px;border:3px solid #8b5cf6;margin:10px}|Set the width to 300px.
+Margin and Padding|Margin is outside space; padding is inside.|margin:10px 20px|.box{margin:20px auto;padding:20px 40px;background:#e0e7ff;width:60%}|Change the margin to 0.
+Borders and Shadows|border-radius and box-shadow add depth.|box-shadow:x y blur color|.box{border-radius:16px;box-shadow:0 8px 20px rgba(0,0,0,.3)}|Make the box a pill shape.
+Flexbox|display:flex arranges children in a row.|display:flex;gap:10px|.row{display:flex;gap:10px;justify-content:space-between}~.box{background:#a5f3fc}|Use align-items:center.
+CSS Grid|display:grid builds rows and columns.|grid-template-columns|.row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}~.box{background:#fbcfe8}|Make it 2 columns.
+Responsive Design|Media queries adapt layout to screen width.|@media(max-width:600px){}|.row{display:flex;gap:8px}~@media(max-width:400px){.row{flex-direction:column}}|Change the breakpoint.
+Animations|@keyframes with animation create motion.|animation:name 1s infinite|@keyframes pulse{50%{transform:scale(1.2)}}~.box{animation:pulse 1.5s infinite}|Change the duration.
+Advanced CSS Projects|Use variables and transitions to build components.|:root{--c:#8b5cf6}|:root{--c:#8b5cf6}~button{background:var(--c);color:#fff;border:0;padding:10px 20px;border-radius:8px;transition:.3s}~button:hover{transform:scale(1.1)}|Build a hover card.`,
+js: `Introduction to JavaScript|JavaScript makes web pages interactive.|out(value)  // shows output here|out('Hello, JavaScript!');|Print your name.
+Variables|let and const store values.|let name = value;|let city='Delhi';~const year=2026;~out(city+' '+year);|Store your age.
+Data Types|String, Number, Boolean, null, undefined.|typeof value|out(typeof 'hi');~out(typeof 42);~out(typeof true);|Check typeof null.
+Operators|Arithmetic, comparison and logical operators.|+ - * / === &&|out(10+5*2);~out(5===5);~out(3>2 && 2>1);|Try the % operator.
+Conditions|if/else runs code based on a condition.|if(cond){…}else{…}|const m=72;~if(m>=40){out('Pass')}else{out('Fail')}|Add a message for 90+.
+Loops|for repeats code several times.|for(let i=0;i<n;i++){}|for(let i=1;i<=5;i++){out('Number '+i)}|Print the table of 2.
+Functions|Functions are reusable blocks of code.|function name(a){return a}|function add(a,b){return a+b}~out(add(2,3));|Write a multiply function.
+Arrays|Arrays hold lists of values.|const a=[1,2,3]|const f=['apple','mango'];~f.push('kiwi');~f.forEach(x=>out(x));|Remove an item with pop().
+Objects|Objects store key-value pairs.|const o={key:value}|const s={name:'Asha',age:15};~out(s.name+' is '+s.age);|Add a city key.
+DOM Manipulation|The DOM lets JavaScript change the page.|document.querySelector(…)|const h=document.createElement('h2');~h.textContent='Created by JS';~document.body.append(h);|Change its color.
+Events|Events react to clicks and typing.|el.addEventListener(…)|const b=document.createElement('button');~b.textContent='Click me';~b.addEventListener('click',()=>out('Clicked!'));~document.body.append(b);|Count the clicks.
+Mini Projects|Combine DOM, events and functions.|function + event + DOM|let n=0;~const b=document.createElement('button');~b.textContent='Count: 0';~b.onclick=()=>{b.textContent='Count: '+(++n)};~document.body.append(b);|Add a reset button.`
 };
 const NAMES = { html: 'HTML Course', css: 'CSS Course', js: 'JavaScript Course' };
 const COURSES = {};
 for (const k in RAW) COURSES[k] = RAW[k].split('\n').map((r, i) => {
-  const [t, en, hi, sy, code, task] = r.split('|');
-  return { id: k + i, c: k, i, t, en, hi, sy, code: code.replace(/~/g, '\n'), task };
+  const [t, en, sy, code, task] = r.split('|');
+  return { id: k + i, c: k, i, t, en, sy, code: code.replace(/~/g, '\n'), task };
 });
 const all = Object.values(COURSES).flat();
 // Learning path: first lessons Beginner, middle Intermediate, last Advanced
@@ -83,6 +82,25 @@ Which method adds an item to the end of an array?|push|pop|shift|add|0
 Which method selects an element by id?|querySelectorAll|getElementById|getElement|findId|1` };
 const QS = {};
 for (const k in QZ) QS[k] = QZ[k].split('\n').map(r => { const p = r.split('|'); return { q: p[0], o: p.slice(1, 5), a: +p[5] }; });
+
+/* ---------- Chapter tests: randomised 4-question test built from each lesson's own content ---------- */
+const PASS = 3;
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+function makeTest(l) {
+  const pool = COURSES[l.c].filter(x => x.id !== l.id);
+  // f picks which lesson field is used for the options; wrong options come from other lessons
+  const mk = (q, f) => {
+    const right = f(l), wrong = shuffle([...new Set(pool.map(f))].filter(x => x !== right)).slice(0, 3);
+    const o = shuffle([right, ...wrong]);
+    return { q, o, a: o.indexOf(right) };
+  };
+  return shuffle([
+    mk(`Which statement describes "${l.t}"?`, x => x.en),
+    mk(`Which syntax belongs to "${l.t}"?`, x => x.sy),
+    mk(`Which code example belongs to "${l.t}"?`, x => x.code),
+    mk(`Which lesson has this practice task?\n"${l.task}"`, x => x.t)
+  ]);
+}
 
 /* ---------- Projects (each loads into the editor) ---------- */
 const PR = [
@@ -136,16 +154,15 @@ const VIEWS = {
   },
   lesson() {
     const l = find(cur.lesson), cs = COURSES[l.c], p = cs[l.i - 1], n = cs[l.i + 1], d = S.done.includes(l.id), pt = parts(l);
-    const ex = S.lang === 'hi' ? [['हिं', l.hi], ['EN', l.en]] : [['EN', l.en], ['हिं', l.hi]];
     return `<p class="muted">${NAMES[l.c]} · ${t('path')}: <span class="tag">${level(l.i)}</span></p><h2>${l.i + 1}. ${esc(l.t)}</h2>
     <button class="btn alt" data-a="bm" data-v="${l.id}">${S.bm.includes(l.id) ? '⭐ Bookmarked' : '☆ Bookmark'}</button>
-    <h3>${t('exp')}</h3><div class="card">${ex.map(e => `<p><b>${e[0]}</b> ${esc(e[1])}</p>`).join('')}</div>
+    <h3>${t('exp')}</h3><div class="card"><p>${esc(l.en)}</p></div>
     <h3>${t('syn')}</h3><pre>${esc(l.sy)}</pre>
     <h3>${t('ex')}</h3><pre>${esc(l.code)}</pre><button class="btn" data-a="try" data-v="${l.id}">${t('try')}</button>
     <h3>${t('out')}</h3><iframe sandbox="allow-scripts" srcdoc="${esc(doc(pt.html, pt.css, pt.js))}"></iframe>
     <h3>${t('task')}</h3><div class="card">✍️ ${esc(l.task)}</div><br>
     <div class="row"><button class="btn alt" ${p ? `data-a="lesson" data-v="${p.id}"` : 'disabled'}>← ${t('prev')}</button>
-    <button class="btn" data-a="done" data-v="${l.id}">${d ? t('marked') : t('mark')}</button>
+    ${d ? `<button class="btn" disabled>${t('marked')}</button>` : `<button class="btn" data-a="ctest" data-v="${l.id}">📝 Take Chapter Test</button>`}
     ${n ? `<button class="btn alt" data-a="lesson" data-v="${n.id}">${t('next')} →</button>` : `<button class="btn alt" data-a="qstart" data-v="${l.c}">${t('quiz')} →</button>`}</div>`;
   },
   play() {
@@ -166,12 +183,25 @@ const VIEWS = {
     return `<h2>${t('quiz')} ${q.i + 1}/${Q.length}</h2><div class="card"><p><b>${esc(cu.q)}</b></p>${cu.o.map((o, k) => `<button class="opt${q.a === null ? '' : k === cu.a ? ' ok' : k === q.a ? ' bad' : ''}" data-a="ans" data-v="${k}">${esc(o)}</button>`).join('')}
     ${q.a === null ? '' : `<p>${q.a === cu.a ? '✅ Correct!' : '❌ Correct answer: ' + esc(cu.o[cu.a])}</p><button class="btn" data-a="qnext">${t('nxt')}</button>`}</div>`;
   },
+  ctest() {
+    const q = cur.test, l = find(q.id);
+    if (q.i >= q.qs.length) {
+      const ok = q.s >= PASS, n = COURSES[l.c][l.i + 1];
+      return `<h2>Chapter Test: ${esc(l.t)}</h2><div class="card"><b>${t('score')}: ${q.s}/${q.qs.length}</b><p>${ok ? '🎉 Passed! Chapter cleared.' : `❌ You need at least ${PASS}/${q.qs.length} to clear this chapter.`}</p></div>
+      ${ok ? (n ? `<button class="btn" data-a="lesson" data-v="${n.id}">${t('next')} →</button>` : `<button class="btn" data-a="qstart" data-v="${l.c}">${t('quiz')} →</button>`) : `<button class="btn" data-a="ctest" data-v="${l.id}">Retry Test</button>`}
+      <button class="btn alt" data-a="lesson" data-v="${l.id}">Back to lesson</button>`;
+    }
+    const cu = q.qs[q.i];
+    // Correct answers are never revealed, so a failed attempt can't be used to copy answers
+    return `<h2>Chapter Test ${q.i + 1}/${q.qs.length}</h2><p class="muted">${esc(l.t)} · pass mark ${PASS}/${q.qs.length}</p><div class="card"><p style="white-space:pre-wrap"><b>${esc(cu.q)}</b></p>${cu.o.map((o, k) => `<button class="opt${q.a === k ? (k === cu.a ? ' ok' : ' bad') : ''}" style="white-space:pre-wrap" data-a="tans" data-v="${k}">${esc(o)}</button>`).join('')}
+    ${q.a === null ? '' : `<p>${q.a === cu.a ? '✅ Correct!' : '❌ Wrong answer'}</p><button class="btn" data-a="tnext">${q.i + 1 >= q.qs.length ? 'Finish' : t('nxt')}</button>`}</div>`;
+  },
   saved() {
     const b = all.filter(l => S.bm.includes(l.id));
     return `<h2>${t('saved')}</h2>${b.length ? b.map(rowL).join('') : '<p class="muted">☆</p>'}`;
   },
   search() {
-    const q = cur.q.toLowerCase(), r = all.filter(l => (l.t + l.en + l.hi).toLowerCase().includes(q));
+    const q = cur.q.toLowerCase(), r = all.filter(l => (l.t + l.en).toLowerCase().includes(q));
     return `<h2>🔍 “${esc(cur.q)}”</h2>${r.length ? r.map(rowL).join('') : '<p class="muted">No lessons found.</p>'}`;
   }
 };
@@ -195,10 +225,13 @@ document.addEventListener('click', e => {
   const a = el.dataset.a, v = el.dataset.v;
   if (a === 'view') return go(v);
   if (a === 'lesson') return openLesson(v);
-  if (a === 'done') {
-    const k = S.done.indexOf(v);
-    if (k < 0) { S.done.push(v); log('Completed: ' + find(v).t); } else S.done.splice(k, 1);
-    save(); return render();
+  if (a === 'ctest') { cur.test = { id: v, qs: makeTest(find(v)), i: 0, s: 0, a: null }; cur.view = 'ctest'; return render(); }
+  if (a === 'tans') { const q = cur.test; if (q.a !== null) return; q.a = +v; if (q.a === q.qs[q.i].a) q.s++; return render(); }
+  if (a === 'tnext') {
+    const q = cur.test; q.i++; q.a = null;
+    // The ONLY place a lesson becomes completed: passing its chapter test
+    if (q.i >= q.qs.length && q.s >= PASS && !S.done.includes(q.id)) { S.done.push(q.id); log('Cleared chapter: ' + find(q.id).t); save(); }
+    return render();
   }
   if (a === 'bm') { const k = S.bm.indexOf(v); k < 0 ? S.bm.push(v) : S.bm.splice(k, 1); save(); return render(); }
   if (a === 'try') { const p = parts(find(v)); ed = { ...DEF(), ...p }; cur.tab = find(v).c; log('Practised: ' + find(v).t); return go('play'); }
@@ -232,7 +265,6 @@ document.addEventListener('keydown', e => {
 /* ---------- Header controls ---------- */
 $('menuBtn').onclick = () => $('nav').classList.toggle('open');
 $('themeBtn').onclick = () => { S.theme = S.theme === 'dark' ? 'light' : 'dark'; save(); render(); };
-$('langBtn').onclick = () => { S.lang = S.lang === 'en' ? 'hi' : 'en'; save(); render(); };
 $('search').oninput = e => {
   cur.q = e.target.value.trim();
   if (cur.q) { cur.view = 'search'; render(); } else go('home');
